@@ -1,0 +1,294 @@
+@import "tailwindcss";
+
+/* Beside the island rather than above it. Must match the layout query below. */
+@custom-variant wide (@media (min-aspect-ratio: 5/4));
+/* Phones held sideways. */
+@custom-variant short (@media (max-height: 480px));
+
+@font-face {
+  font-family: "Jost";
+  src: url("./assets/jost-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+/* Registered as colours so the whole interface fades between worlds together. */
+@property --sea {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f0a593;
+}
+@property --ink {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #431330;
+}
+@property --mark {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #1b4257;
+}
+
+@theme inline {
+  --font-sans: "Jost", "Futura", "Century Gothic", ui-sans-serif, system-ui, sans-serif;
+  --color-sea: var(--sea);
+  --color-ink: var(--ink);
+  --color-mark: var(--mark);
+}
+
+:root {
+  /* Ink facets turned further and further from the light. */
+  --ink-2: color-mix(in oklab, var(--ink) 86%, var(--sea));
+  --ink-3: color-mix(in oklab, var(--ink) 72%, var(--sea));
+  --ink-4: color-mix(in oklab, var(--ink) 58%, var(--sea));
+  --edge: clamp(1rem, 3.2vmin, 2.25rem);
+  background: var(--sea);
+  color: var(--ink);
+  transition:
+    --sea 1s ease-in-out,
+    --ink 1s ease-in-out,
+    --mark 1s ease-in-out;
+}
+
+/* Every size is in rem, so on big monitors the whole interface grows together. */
+@media (min-width: 1600px) and (min-height: 880px) {
+  :root {
+    font-size: 122%;
+  }
+}
+@media (min-width: 2200px) and (min-height: 1200px) {
+  :root {
+    font-size: 150%;
+  }
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background: var(--ink);
+  color: var(--sea);
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* ---- Layout ----
+   The island is drawn on a canvas behind everything. An empty box in these
+   grids, .slot, marks where it should sit, and the camera frames it to match. */
+
+.layout {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  gap: 0.75rem;
+  padding: max(var(--edge), env(safe-area-inset-top)) max(var(--edge), env(safe-area-inset-right))
+    max(var(--edge), env(safe-area-inset-bottom)) max(var(--edge), env(safe-area-inset-left));
+}
+
+.slot {
+  grid-area: slot;
+  min-width: 0;
+  min-height: 0;
+}
+.at-intro {
+  grid-area: intro;
+}
+.at-actions {
+  grid-area: actions;
+}
+.at-score {
+  grid-area: score;
+}
+.at-level {
+  grid-area: level;
+}
+.at-corner {
+  grid-area: corner;
+}
+.at-pad {
+  grid-area: pad;
+}
+
+/* Tall screens stack, with the island in the middle. */
+.layout[data-view="menu"] {
+  grid-template: "intro corner" auto "slot slot" minmax(0, 1fr) "actions actions" auto / minmax(0, 1fr) auto;
+}
+.layout[data-view="play"] {
+  grid-template: "score corner" auto "level level" auto "slot slot" minmax(0, 1fr) "pad pad" auto / minmax(0, 1fr) auto;
+  --pad: clamp(8rem, min(46vw, 25dvh), 13rem);
+}
+/* On a phone every pixel of width makes the grid easier to read. */
+.slot {
+  margin-inline: calc(var(--edge) * -1);
+}
+
+/* Wide screens put words beside the island. */
+@media (min-aspect-ratio: 5/4) {
+  .layout[data-view="menu"] {
+    grid-template:
+      ". slot corner" minmax(0, 1fr) "intro slot corner" auto "actions slot corner" auto ". slot corner" minmax(0, 1fr)
+      / minmax(17rem, 37%) minmax(0, 1fr) auto;
+    column-gap: clamp(1.5rem, 4.5vw, 5rem);
+    row-gap: clamp(1rem, 4vh, 2.5rem);
+    padding-left: max(clamp(1.5rem, 6vw, 7rem), env(safe-area-inset-left));
+  }
+  .layout[data-view="menu"] .slot {
+    margin-right: -2rem;
+  }
+  .layout[data-view="play"] {
+    --gutter: clamp(8.5rem, 15vw, 15rem);
+    --pad: min(var(--gutter), clamp(7.5rem, 40dvh, 11.5rem));
+    grid-template: "score slot corner" auto ". slot ." minmax(0, 1fr) "level slot pad" auto / var(--gutter) minmax(0, 1fr) var(--gutter);
+    gap: 0;
+  }
+  /* Room for a thumb. */
+  .layout[data-view="play"][data-touch] {
+    --gutter: clamp(8.5rem, 18.5vw, 13rem);
+  }
+  .layout[data-view="play"] .slot {
+    margin-inline: 0;
+  }
+  .at-level {
+    align-self: end;
+  }
+}
+
+/* ---- Facets ---- */
+
+/* Two opposite corners cut off, the shape every solid panel and button shares. */
+.cut {
+  --cut: 14px;
+  clip-path: polygon(
+    var(--cut) 0,
+    100% 0,
+    100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%,
+    0 100%,
+    0 var(--cut)
+  );
+}
+
+/* The shape lives on a pseudo-element so it does not clip the focus outline. */
+.facet {
+  position: relative;
+  isolation: isolate;
+  transition: transform 0.12s;
+}
+.facet::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  --cut: 14px;
+  clip-path: polygon(
+    var(--cut) 0,
+    100% 0,
+    100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%,
+    0 100%,
+    0 var(--cut)
+  );
+  background: linear-gradient(112deg, var(--face) 50%, var(--fold) 50%);
+  background-size: 200% 100%;
+  background-position: 62% 0;
+  transition: background-position 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.facet:hover::before {
+  background-position: 18% 0;
+}
+.facet:active {
+  transform: scale(0.98);
+}
+.facet-solid {
+  --face: var(--ink);
+  --fold: var(--ink-2);
+  color: var(--sea);
+}
+/* On an ink panel the same button is cut from the sea colour. */
+.on-ink {
+  --face: var(--sea);
+  --fold: color-mix(in oklab, var(--sea) 88%, var(--ink));
+  color: var(--ink);
+}
+.on-ink:focus-visible {
+  outline-color: var(--sea);
+}
+
+/* ---- Motion ---- */
+
+.rise {
+  animation: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+/* Outlined in the ground colour, so points stay readable over anything. */
+.pop {
+  position: absolute;
+  -webkit-text-stroke: 7px var(--board);
+  paint-order: stroke fill;
+  animation: pop 0.95s cubic-bezier(0.15, 0.8, 0.3, 1) both;
+}
+@keyframes pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -20%) scale(0.6);
+  }
+  22% {
+    opacity: 1;
+    transform: translate(-50%, -90%) scale(1.08);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -165%) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  .facet,
+  .facet::before {
+    transition: none;
+  }
+  .rise {
+    animation: none;
+  }
+  .pop {
+    animation-name: pop-still;
+  }
+  @keyframes pop-still {
+    0%,
+    80% {
+      opacity: 1;
+      transform: translate(-50%, -120%);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(-50%, -120%);
+    }
+  }
+}
